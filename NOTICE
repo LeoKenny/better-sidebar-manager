@@ -1,0 +1,22 @@
+Better Sidebar Manager
+Copyright 2026 LeoKenny
+
+This is a modified copy of Better Sidebar, from Herdr Mods
+(https://github.com/munza/herdr-mods), Copyright 2026 Tawsif Aqib, licensed
+under the Apache License, Version 2.0. Better Sidebar adapts code from Herdr
+Desktop's shipped spaces and agents mods (https://github.com/herdrdev/herdr-app,
+Apache License, Version 2.0); its bundled navigation and pull-request SVG icons
+are adapted from Herdr Desktop. The upstream NOTICE is kept in upstream/NOTICE,
+and the untouched upstream copy in upstream/better-sidebar at upstream/COMMIT.
+
+Changes from upstream:
+- views/idle.js is new: an agents list adapted from Herdr Desktop's shipped
+  agents mod, with Claude Code sessions that aren't running (interrupted,
+  closed, and claude.ai), resume, hide, delete and kill. The lists view uses
+  it for its Agents tab and to list each space's sessions under the space.
+- offline.py and claude_ai.py are new: they list those sessions, and record
+  which Herdr space each session ran in.
+- views/lists.js, views/spaces.js and main.js are changed to use them;
+  tests/lists.test.cjs is changed to match, and has new tests.
+- icons/archive.svg, icons/spinner.svg and icons/x.svg are adapted from Herdr
+  Desktop's icon set.
