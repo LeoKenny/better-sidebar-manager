@@ -6,6 +6,7 @@ import { focused, theme, setAgentOrder } from "herdr";
 import { Spaces } from "./spaces.js";
 import { Agents } from "./agents.js";
 import { Idle } from "./idle.js";
+import { svg } from "gpui-kit";
 import { TEXT, Badge, Rail } from "./ui.js";
 
 const TABS = ["spaces", "agents"];
@@ -19,6 +20,8 @@ export class Lists {
     // The idle agent manager: the Agents tab, and each space's Claude sessions.
     this.idle = new Idle();
     this.idle.init(props, cx);
+    // Spaces folded in the Spaces tab: their tabs, agents and sessions hidden.
+    try { this.folded = new Set(JSON.parse(localStorage.getItem("lists.folded") ?? "[]")); } catch { this.folded = new Set(); }
     const saved = localStorage.getItem("lists.tab");
     this.tab = TABS.includes(saved) ? saved : "spaces";
   }
@@ -43,6 +46,7 @@ export class Lists {
     this.spaces.quiet = null;
     this.spaces.above = null;
     this.spaces.below = null;
+    this.spaces.fold = null;
     // The rail has no room for tabs: both lists, as numbers.
     if (!this.spaces.settings.combined || collapsed)
       return root
@@ -97,6 +101,8 @@ export class Lists {
       );
       items.push(...this.idle.spaceItems(t, w.id, placed, now).map((x) => ({ off: x.row, sub: x.sub })));
       for (const x of items) if (x.a) order.push(x.a.address);
+      // Folded, its agents keep their place in the next-agent order.
+      if (this.folded.has(w.id)) return [];
       const before = tree ? [tree.startsWith("└") ? "" : "│"] : [];
       // A closed session hangs from the Closed row, so it isn't a branch of the space's line.
       const lastTop = items.findLastIndex((x) => !x.sub);
@@ -112,12 +118,53 @@ export class Lists {
     };
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.below = () => this.idle.offlineRows(t, placed, now, false);
+    // A folded space keeps its own light: what would take it is hidden.
     this.spaces.quiet = (w) =>
-      focusedSpaces.has(w.id) || w.tabs.some((tab) => tab.id === shownTab && !hasAgentTab.has(tab.id));
+      !this.folded.has(w.id) &&
+      (focusedSpaces.has(w.id) || w.tabs.some((tab) => tab.id === shownTab && !hasAgentTab.has(tab.id)));
+    // How many rows a space has beneath it: its tabs (as their agents) and its sessions.
+    const beneath = (w) => {
+      const tabs = w.tabs.reduce((n, tab) => n + (hasAgentTab.has(tab.id) ? (agentsByTab.get(tab.id) ?? []).length : tab.settled ? 0 : 1), 0);
+      const g = placed.bySpace.get(w.id);
+      return tabs + (g ? g.ints.length + g.closed.length : 0);
+    };
+    this.spaces.fold = (w, t) => {
+      const n = beneath(w);
+      if (!n) return null;
+      return this.foldButton(w.id, this.folded.has(w.id), n, t);
+    };
     const frame = this.spaces.createFrame({ sp: view.sp, ps: view.allPanes });
     const body = this.spaces.body(t, false, frame);
     setAgentOrder(order);
     return root.child(body);
+  }
+
+  // The chevron at the right of a space's row; folded, it says how many rows it hides.
+  // It takes the press, so the row neither selects nor starts a drag.
+  foldButton(id, folded, n, t) {
+    return h_flex()
+      .id(`space-fold-${id}`)
+      .flex_none()
+      .h(18)
+      .px(3)
+      .gap(3)
+      .items_center()
+      .rounded(4)
+      .text_size(TEXT.caption)
+      .text_color(t.dim)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(folded ? "Show its tabs and sessions" : "Hide its tabs and sessions")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_mouse_up("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        folded ? this.folded.delete(id) : this.folded.add(id);
+        localStorage.setItem("lists.folded", JSON.stringify([...this.folded]));
+        cx.notify();
+      })
+      .when(folded, (el) => el.child(String(n)))
+      .child(svg(`mods/better-sidebar/icons/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none());
   }
 
   // Tabs side by side from the left, the picked one filled.

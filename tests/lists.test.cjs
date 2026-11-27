@@ -341,3 +341,19 @@ test("Agents grouped by space places sessions the same way; by priority they all
   assert.equal(p.indexOf("closed-docs"), -1);
   assert.deepEqual(p.slice(p.indexOf("off")), ["off", "off-int", "off-|i1", "off-closed", "off-|c1", "off-|c4"]);
 });
+
+test("a space folds from its chevron: its tabs and sessions hide, its agents keep their next-agent place", async () => {
+  const { mod, live, stored, cx } = await harness();
+  withSessions(mod, [session("i1", "interrupted", "shop")]);
+  const root = mod.render();
+  assert.match(text(find(root, "space-fold-shop")), /svg:.*chevron-down/);
+  find(root, "space-fold-shop").handlers.click({}, cx);
+  assert.deepEqual(JSON.parse(stored["lists.folded"]), ["shop"]);
+  const folded = mod.render();
+  assert.deepEqual(offIds(folded).filter((id) => !/^off$|^off-/.test(id) || id === "off-|i1"), ["space-shop", "space-docs", "ag-t2"]);
+  // Folded, it says how many rows it hides: two agents, a plain tab and a session.
+  assert.match(text(find(folded, "space-fold-shop")), /^\s*4\s+svg:.*chevron-right/);
+  assert.deepEqual(live.order, ["t1", "t3", "t2"]);
+  find(folded, "space-fold-shop").handlers.click({}, cx);
+  assert.ok(find(mod.render(), "ag-t1"));
+});

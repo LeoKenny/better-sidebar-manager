@@ -1038,6 +1038,8 @@ export class Spaces {
   }
 
   rowTitle(w, g, tree, t) {
+    // `fold`, set by the lists view: the chevron that hides the rows beneath the space.
+    const fold = this.fold?.(w, t);
     return h_flex()
       .gap(9)
       .items_center()
@@ -1047,7 +1049,8 @@ export class Spaces {
         div().flex_initial().min_w(48).truncate().tooltip(w.name).text_color(t.foreground).child(w.name),
       )
       .child(this.branchName(g, w.name, t))
-      .child(this.gitTail(g, w.active, t, w));
+      .child(this.gitTail(g, w.active, t, w))
+      .when(Boolean(fold), (el) => el.child(fold));
   }
 
   avatar(w, t) {
