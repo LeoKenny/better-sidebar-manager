@@ -391,8 +391,10 @@ export class Idle {
       .child(div().px(2).text_size(10.5).font_semibold().text_color(armed ? t.blocked : t.dim).child(armed ? "Confirm delete" : "Delete"));
   }
 
-  // Close: one click, since the session is kept.
+  // Close needs a second click within 3 s too, like Delete.
   liveClose(t, a) {
+    const key = `close-${a.address}`;
+    const armed = this.armed?.key === key;
     return div()
       .id(`close-${a.address}`)
       .flex_none()
@@ -400,19 +402,20 @@ export class Idle {
       .rounded(4)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .tooltip("Stop this Claude session and close its terminal; the session is kept, under Closed")
+      .tooltip("Stop this Claude session and close its terminal; the session is kept, under Closed (click twice)")
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        this.hovered = null;
-        this.closeSession(a);
+        this.arm(key, cx, () => this.closeSession(a));
         cx.notify();
       })
-      .child(div().px(2).text_size(10.5).font_semibold().text_color(t.dim).child("Close"));
+      .child(div().px(2).text_size(10.5).font_semibold().text_color(armed ? t.blocked : t.dim).child(armed ? "Confirm close" : "Close"));
   }
 
-  // Close and Delete for a running Claude agent; while Delete is armed, only it.
+  // Close and Delete for a running Claude agent; while one is armed, only it.
   liveActions(t, a) {
-    return this.liveArmed(a) ? [this.liveDelete(t, a)] : [this.liveClose(t, a), this.liveDelete(t, a)];
+    if (this.armed?.key === `close-${a.address}`) return [this.liveClose(t, a)];
+    if (this.armed?.key === `live-${a.address}`) return [this.liveDelete(t, a)];
+    return [this.liveClose(t, a), this.liveDelete(t, a)];
   }
 
   canDelete(a) {
@@ -420,7 +423,7 @@ export class Idle {
   }
 
   liveArmed(a) {
-    return this.armed?.key === `live-${a.address}`;
+    return this.armed?.key === `live-${a.address}` || this.armed?.key === `close-${a.address}`;
   }
 
   // Delete needs a second click within 3 s.
