@@ -22,7 +22,7 @@ It is Better Sidebar's `lists` block (Spaces and Agents tabs), changed so that:
 
 Hovering a session gives **Hide** (from both tabs) and **Delete** (click twice: removes
 the transcript and everything Claude Code keeps for it). A running Claude agent can be
-deleted the same way, which stops it and closes its terminal.
+deleted the same way, in either tab, which stops it and closes its terminal.
 
 ## How sessions find their space
 

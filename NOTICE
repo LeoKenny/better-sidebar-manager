@@ -16,7 +16,7 @@ Changes from upstream:
   it for its Agents tab and to list each space's sessions under the space.
 - offline.py and claude_ai.py are new: they list those sessions, and record
   which Herdr space each session ran in.
-- views/lists.js, views/spaces.js and main.js are changed to use them;
+- views/lists.js, views/spaces.js, views/agents.js and main.js are changed to use them;
   tests/lists.test.cjs is changed to match, and has new tests.
 - icons/archive.svg, icons/spinner.svg and icons/x.svg are adapted from Herdr
   Desktop's icon set.
