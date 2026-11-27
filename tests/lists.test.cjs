@@ -379,3 +379,20 @@ test("a Claude agent starting or stopping reads the sessions again", async () =>
   live.agents.pop();
   assert.notEqual(mod.idle.claudeSignature(), mod.idle.claudeAgents);
 });
+
+test("in Spaces a hovered Claude agent offers Delete, which takes a second click", async () => {
+  const { mod, live, cx } = await harness();
+  live.agents.forEach((a) => (a.program.key = a.address === "t1" ? "claude" : "shell"));
+  assert.equal(find(mod.render(), "del-t1"), undefined);
+  mod.agents.hovered = "t1";
+  let killed = [];
+  mod.idle.killSession = (a) => killed.push(a.address);
+  find(mod.render(), "del-t1").handlers.click({}, { ...cx, stop_propagation() {} });
+  assert.deepEqual(killed, []);
+  assert.match(text(find(mod.render(), "del-t1")), /Confirm delete/);
+  find(mod.render(), "del-t1").handlers.click({}, { ...cx, stop_propagation() {} });
+  assert.deepEqual(killed, ["t1"]);
+  // Not a Claude agent: nothing to delete.
+  mod.agents.hovered = "t3";
+  assert.equal(find(mod.render(), "del-t3"), undefined);
+});

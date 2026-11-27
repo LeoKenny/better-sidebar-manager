@@ -650,6 +650,8 @@ export class Agents {
     const when = this.since(a);
     // An agent on another machine (`vps/t7`) says which.
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
+    // `actions`, set by the lists view, adds buttons to a row (Delete for a Claude agent).
+    const extra = this.actions?.(a, hovered, t) ?? null;
     return h_flex()
       .id(`ag-${a.address}`)
       .px(8)
@@ -674,7 +676,8 @@ export class Agents {
       )
       .when(subs.length > 0, (el) => el.child(this.foldButton(a, subs, t)))
       .when(hovered, (el) => el.child(this.pinButton(a, t)))
-      .when(!hovered && Boolean(when), (el) =>
+      .when(Boolean(extra), (el) => el.child(extra))
+      .when(!hovered && !extra && Boolean(when), (el) =>
         el.child(
           div()
             .flex_none()

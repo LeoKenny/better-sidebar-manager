@@ -98,6 +98,8 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
+const isClaude = (a) => a.program?.key === "claude" || a.app === "claude-code";
+
 export class Idle {
   init(_props, cx) {
     this.folded = new Set();
@@ -247,7 +249,7 @@ export class Idle {
   // The Claude agents running now, on any machine.
   claudeSignature() {
     return agents()
-      .filter((a) => a.program?.key === "claude" || a.app === "claude-code")
+      .filter(isClaude)
       .map((a) => a.address)
       .sort()
       .join(" ");
@@ -356,6 +358,35 @@ export class Idle {
         run("terminal.kill", { terminal: a.address });
       })
       .catch((e) => notify({ title: "Delete session", body: String(e), level: "error" }));
+  }
+
+  // The Delete button of a running Claude agent (two clicks): it stops the session,
+  // deletes it and closes its terminal. Also used by the Spaces tab's agent rows.
+  liveDelete(t, a) {
+    const key = `live-${a.address}`;
+    const armed = this.armed?.key === key;
+    return div()
+      .id(`del-${a.address}`)
+      .flex_none()
+      .p(2)
+      .rounded(4)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("Stop this Claude session, delete it for good and close its terminal (click twice)")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.arm(key, cx, () => this.killSession(a));
+        cx.notify();
+      })
+      .child(div().px(2).text_size(10.5).font_semibold().text_color(armed ? t.blocked : t.dim).child(armed ? "Confirm delete" : "Delete"));
+  }
+
+  canDelete(a) {
+    return isClaude(a);
+  }
+
+  liveArmed(a) {
+    return this.armed?.key === `live-${a.address}`;
   }
 
   // Delete needs a second click within 3 s.
@@ -804,23 +835,9 @@ export class Idle {
         })
         .child(svg(`mods/better-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       // Running Claude sessions can be deleted too: the session stops and its terminal closes.
-      const delKey = `live-${a.address}`;
-      const armed = this.armed?.key === delKey;
-      const canDelete = a.program?.key === "claude" || a.app === "claude-code";
-      const del = div()
-        .id(`del-${a.address}`)
-        .flex_none()
-        .p(2)
-        .rounded(4)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip("Stop this Claude session, delete it for good and close its terminal (click twice)")
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          this.arm(delKey, cx, () => this.killSession(a));
-          cx.notify();
-        })
-        .child(div().px(2).text_size(10.5).font_semibold().text_color(armed ? t.blocked : t.dim).child(armed ? "Confirm delete" : "Delete"));
+      const armed = this.liveArmed(a);
+      const canDelete = isClaude(a);
+      const del = this.liveDelete(t, a);
       // Under a space header the space goes without saying; an automatic tab number says nothing.
       // Without a space header above (priority, pinned) the row names its space.
       const full = byPriority || isPinned;

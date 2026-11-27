@@ -47,6 +47,7 @@ export class Lists {
     this.spaces.above = null;
     this.spaces.below = null;
     this.spaces.fold = null;
+    this.agents.actions = null;
     // The rail has no room for tabs: both lists, as numbers.
     if (!this.spaces.settings.combined || collapsed)
       return root
@@ -118,6 +119,8 @@ export class Lists {
     };
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.below = () => this.idle.offlineRows(t, placed, now, false);
+    // A running Claude agent beneath a space can be deleted, as on the Agents tab.
+    this.agents.actions = (a, hovered) => (hovered || this.idle.liveArmed(a)) && this.idle.canDelete(a) ? this.idle.liveDelete(t, a) : null;
     // A folded space keeps its own light: what would take it is hidden.
     this.spaces.quiet = (w) =>
       !this.folded.has(w.id) &&
