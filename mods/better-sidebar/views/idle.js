@@ -128,6 +128,19 @@ export class Idle {
       if (++this.ticks % CLOUD_EVERY === 0) this.refreshCloud(cx);
       cx.notify();
     });
+    // Sessions being opened: hidden from the lists until they run (or a minute passes).
+    this.opening = new Map();
+    // A Claude agent that starts or stops changes the lists at once: read them again
+    // now, and once more when the SessionEnd hook has surely written its record.
+    this.claudeAgents = null;
+    cx.timer.every(1000, (cx) => {
+      const now = this.claudeSignature();
+      if (this.claudeAgents !== null && now !== this.claudeAgents) {
+        this.refreshOffline(cx);
+        cx.timer.after(3000, (cx) => this.refreshOffline(cx));
+      }
+      this.claudeAgents = now;
+    });
     if (!checking()) {
       this.refreshOffline(cx);
       this.refreshCloud(cx);
@@ -231,9 +244,24 @@ export class Idle {
   }
 
   // Runs offline.py on this machine and each connected one; a machine that fails keeps its last list.
+  // The Claude agents running now, on any machine.
+  claudeSignature() {
+    return agents()
+      .filter((a) => a.program?.key === "claude" || a.app === "claude-code")
+      .map((a) => a.address)
+      .sort()
+      .join(" ");
+  }
+
+  // A refresh asked for while one runs is run again right after it.
   refreshOffline(cx) {
-    if (this.refreshing || checking()) return;
+    if (checking()) return;
+    if (this.refreshing) {
+      this.refreshAgain = true;
+      return;
+    }
     this.refreshing = true;
+    this.refreshAgain = false;
     cx.spawn(async (cx) => {
       try {
         this.src ??= await readTextFile(`${appHome()}/${SCRIPT}`);
@@ -254,6 +282,8 @@ export class Idle {
             this.offline[on ?? ""] = (d.sessions ?? []).map((s) => ({ ...s, machine: on, off: true }));
             this.running[on ?? ""] = d.running ?? [];
             this.bridges[on ?? ""] = d.bridges ?? [];
+            // Each machine shows as soon as it answers, not when the slowest one does.
+            cx.notify();
           } catch {}
         }));
         const known = new Set(["", ...names.filter(Boolean)]);
@@ -262,6 +292,7 @@ export class Idle {
         this.refreshing = false;
       }
       cx.notify();
+      if (this.refreshAgain) this.refreshOffline(cx);
     });
   }
 
@@ -269,9 +300,11 @@ export class Idle {
   // several machines shows once, from where its folder exists (then the newest).
   offlineItems() {
     const running = new Set(Object.values(this.running).flat());
+    const now = Date.now();
+    for (const [k, at] of this.opening) if (now - at > 60000 || running.has(k)) this.opening.delete(k);
     const best = new Map();
     for (const s of Object.values(this.offline).flat()) {
-      if (s.id && running.has(s.id)) continue;
+      if (s.id && (running.has(s.id) || this.opening.has(s.id))) continue;
       const k = s.id || offKey(s);
       const cur = best.get(k);
       if (!cur) { best.set(k, { ...s, copies: [s.machine] }); continue; }
@@ -394,7 +427,10 @@ export class Idle {
       })
       .on_click((_e, cx) => {
         this.resume(s);
-        cx.timer.after(5000, (cx) => this.refreshOffline(cx));
+        if (s.id) this.opening.set(s.id, Date.now());
+        this.hovered = null;
+        cx.notify();
+        for (const ms of [2000, 6000]) cx.timer.after(ms, (cx) => this.refreshOffline(cx));
       })
       .child(h_flex().w(16).flex_none().items_center().justify_center()
         .child(s.kind === "interrupted"

@@ -46,7 +46,7 @@ async function harness({ settings = {}, tab = null, panes = [], sharedValues = {
   });
   const agents = [agent("t1", "shop", "a", "idle"), agent("t2", "docs", "c", "done"), agent("t3", "shop", "b", "blocked")];
   live.agents = agents;
-  const cx = { notify() {}, stop_propagation() {}, timer: { every() {} }, focus_handle: () => ({}), spawn: (fn) => pending.push(fn(cx)) };
+  const cx = { notify() {}, stop_propagation() {}, timer: { every() {}, after() {} }, focus_handle: () => ({}), spawn: (fn) => pending.push(fn(cx)) };
   const context = {
     Date, JSON, Map, Set, Math, console,
     View: class {},
@@ -356,4 +356,26 @@ test("a space folds from its chevron: its tabs and sessions hide, its agents kee
   assert.deepEqual(live.order, ["t1", "t3", "t2"]);
   find(folded, "space-fold-shop").handlers.click({}, cx);
   assert.ok(find(mod.render(), "ag-t1"));
+});
+
+test("a session clicked to resume leaves the list at once, before the next read", async () => {
+  const { mod, cx } = await harness();
+  withSessions(mod, [session("i1", "interrupted", "shop")]);
+  find(mod.render(), "off-|i1").handlers.click({}, cx);
+  assert.equal(find(mod.render(), "off-|i1"), undefined);
+  // Once it runs, the read says so and the hold isn't needed.
+  mod.idle.running = { "": ["i1"] };
+  mod.render();
+  assert.equal(mod.idle.opening.size, 0);
+});
+
+test("a Claude agent starting or stopping reads the sessions again", async () => {
+  const { mod, live } = await harness();
+  let reads = 0;
+  mod.idle.refreshOffline = () => reads++;
+  live.agents.forEach((a) => (a.program.key = "claude"));
+  mod.idle.claudeAgents = mod.idle.claudeSignature();
+  assert.equal(mod.idle.claudeSignature(), mod.idle.claudeAgents);
+  live.agents.pop();
+  assert.notEqual(mod.idle.claudeSignature(), mod.idle.claudeAgents);
 });
