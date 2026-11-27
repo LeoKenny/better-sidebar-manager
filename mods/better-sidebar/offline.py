@@ -334,7 +334,8 @@ def delete(sid):
     print(json.dumps({"removed": removed, "history_lines": lines}))
 
 
-def kill(term):
+def stop(term):
+    """Stops the Claude running in a terminal and returns its session id."""
     # The terminal's foreground Claude process, and its session from ~/.claude/sessions/<pid>.json.
     if not re.match(r"^[\w.-]+$", term):
         raise SystemExit("bad terminal")
@@ -360,7 +361,22 @@ def kill(term):
             break
     if alive(pid, start):
         raise SystemExit("Claude didn't stop")
-    delete(sid)
+    return sid
+
+
+def kill(term):
+    """Stops the terminal's Claude and deletes its session."""
+    delete(stop(term))
+
+
+def close(term):
+    """Stops the terminal's Claude and keeps its session, as closed in its space
+    (the SessionEnd hook may not get to run when Claude is signalled)."""
+    sid = stop(term)
+    p = os.path.join(RECORDS, sid + ".json")
+    if os.path.exists(p):
+        close_record(p, int(time.time()))
+    print(json.dumps({"closed": sid}))
 
 
 def drop_history(sid):
@@ -520,6 +536,8 @@ if __name__ == "__main__":
         delete(sys.argv[2])
     elif cmd == "kill" and len(sys.argv) > 2:
         kill(sys.argv[2])
+    elif cmd == "close" and len(sys.argv) > 2:
+        close(sys.argv[2])
     elif cmd == "forget" and len(sys.argv) > 2:
         forget(sys.argv[2])
     elif cmd == "restore":
@@ -527,4 +545,4 @@ if __name__ == "__main__":
     elif cmd == "track" and len(sys.argv) > 2:
         track(sys.argv[2])
     else:
-        raise SystemExit("usage: offline.py list | delete <session-id> | kill <terminal> | forget <record> | restore [--dry] | track start|end")
+        raise SystemExit("usage: offline.py list | delete <session-id> | kill <terminal> | close <terminal> | forget <record> | restore [--dry] | track start|end")

@@ -112,6 +112,17 @@ class Records(unittest.TestCase):
             self.off.delete(A)
         self.assertEqual(self.records("closed"), [])
 
+    def test_close_keeps_the_session_as_closed_in_its_space(self):
+        self.transcript(A)
+        self.track("start", A, "t1", "sp9")
+        self.off.stop = lambda term: A
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.off.close("t1")
+        self.assertEqual(self.records("open"), [])
+        self.assertEqual(self.records("closed"), [A])
+        s = self.listing()[A]
+        self.assertEqual((s["kind"], s["space"]), ("closed", "sp9"))
+
     def test_a_session_closed_before_records_has_no_space(self):
         self.transcript(A)
         self.assertEqual(self.listing()[A]["space"], "")

@@ -119,8 +119,8 @@ export class Lists {
     };
     // One row lit: a space whose focused agent or tab shows beneath it leaves it to that row.
     this.spaces.below = () => this.idle.offlineRows(t, placed, now, false);
-    // A running Claude agent beneath a space can be deleted, as on the Agents tab.
-    this.agents.actions = (a, hovered) => (hovered || this.idle.liveArmed(a)) && this.idle.canDelete(a) ? this.idle.liveDelete(t, a) : null;
+    // A running Claude agent beneath a space can be closed or deleted, as on the Agents tab.
+    this.agents.actions = (a, hovered) => (hovered || this.idle.liveArmed(a)) && this.idle.canDelete(a) ? this.idle.liveActions(t, a) : null;
     // A folded space keeps its own light: what would take it is hidden.
     this.spaces.quiet = (w) =>
       !this.folded.has(w.id) &&

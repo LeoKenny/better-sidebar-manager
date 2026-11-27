@@ -350,14 +350,24 @@ export class Idle {
 
   // Stops a running Claude session, deletes it like an offline one, then closes its terminal.
   killSession(a) {
+    this.endSession(a, "kill", "Delete session");
+  }
+
+  // Stops a running Claude session and closes its terminal, keeping the session: it is
+  // listed as closed under its space.
+  closeSession(a) {
+    this.endSession(a, "close", "Close session");
+  }
+
+  endSession(a, cmd, title) {
     if (!this.src) return;
     const [machine, term] = a.address.includes("/") ? a.address.split("/") : [null, a.address];
-    exec("python3", ["-I", "-c", this.src, "kill", term], { on: machine, timeout: 60000 })
+    exec("python3", ["-I", "-c", this.src, cmd, term], { on: machine, timeout: 60000 })
       .then((r) => {
-        if (r.code !== 0) return notify({ title: "Delete session", body: (r.stderr || r.stdout).trim().split("\n").pop(), level: "error" });
+        if (r.code !== 0) return notify({ title, body: (r.stderr || r.stdout).trim().split("\n").pop(), level: "error" });
         run("terminal.kill", { terminal: a.address });
       })
-      .catch((e) => notify({ title: "Delete session", body: String(e), level: "error" }));
+      .catch((e) => notify({ title, body: String(e), level: "error" }));
   }
 
   // The Delete button of a running Claude agent (two clicks): it stops the session,
@@ -379,6 +389,30 @@ export class Idle {
         cx.notify();
       })
       .child(div().px(2).text_size(10.5).font_semibold().text_color(armed ? t.blocked : t.dim).child(armed ? "Confirm delete" : "Delete"));
+  }
+
+  // Close: one click, since the session is kept.
+  liveClose(t, a) {
+    return div()
+      .id(`close-${a.address}`)
+      .flex_none()
+      .p(2)
+      .rounded(4)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("Stop this Claude session and close its terminal; the session is kept, under Closed")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.hovered = null;
+        this.closeSession(a);
+        cx.notify();
+      })
+      .child(div().px(2).text_size(10.5).font_semibold().text_color(t.dim).child("Close"));
+  }
+
+  // Close and Delete for a running Claude agent; while Delete is armed, only it.
+  liveActions(t, a) {
+    return this.liveArmed(a) ? [this.liveDelete(t, a)] : [this.liveClose(t, a), this.liveDelete(t, a)];
   }
 
   canDelete(a) {
@@ -837,7 +871,6 @@ export class Idle {
       // Running Claude sessions can be deleted too: the session stops and its terminal closes.
       const armed = this.liveArmed(a);
       const canDelete = isClaude(a);
-      const del = this.liveDelete(t, a);
       // Under a space header the space goes without saying; an automatic tab number says nothing.
       // Without a space header above (priority, pinned) the row names its space.
       const full = byPriority || isPinned;
@@ -871,7 +904,7 @@ export class Idle {
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
-        .when(canDelete && (this.hovered === a.address || armed), el => el.child(del))
+        .when(canDelete && (this.hovered === a.address || armed), el => el.children(this.liveActions(t, a)))
         .when(this.hovered !== a.address && !armed && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, a, byPriority && !isPinned));
     };

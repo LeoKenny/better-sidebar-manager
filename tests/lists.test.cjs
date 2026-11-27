@@ -396,3 +396,15 @@ test("in Spaces a hovered Claude agent offers Delete, which takes a second click
   mod.agents.hovered = "t3";
   assert.equal(find(mod.render(), "del-t3"), undefined);
 });
+
+test("in Spaces a hovered Claude agent offers Close, at one click, beside Delete", async () => {
+  const { mod, live, cx } = await harness();
+  live.agents.forEach((a) => (a.program.key = a.address === "t1" ? "claude" : "shell"));
+  mod.agents.hovered = "t1";
+  const closed = [];
+  mod.idle.closeSession = (a) => closed.push(a.address);
+  const root = mod.render();
+  assert.ok(find(root, "del-t1"));
+  find(root, "close-t1").handlers.click({}, { ...cx, stop_propagation() {} });
+  assert.deepEqual(closed, ["t1"]);
+});
